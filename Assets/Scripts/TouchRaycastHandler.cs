@@ -29,8 +29,8 @@ namespace AppleCatch
 
         private void Update()
         {
-            // Ignoruj dotyk, jeśli gra nie jest w toku
-            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
+            // Ignoruj dotyk, jeśli gra nie jest w toku lub jest zapauzowana
+            if (GameManager.Instance != null && (GameManager.Instance.CurrentState != GameState.Playing || GameManager.Instance.IsPaused))
             {
                 return;
             }
@@ -43,6 +43,12 @@ namespace AppleCatch
         /// </summary>
         private void CheckInput()
         {
+            // Nie przepuszczaj kliknięć do świata 2D, jeśli dotknięto elementu interfejsu UI (np. przycisku pauzy)
+            if (IsPointerOverUI())
+            {
+                return;
+            }
+
 #if ENABLE_INPUT_SYSTEM
             // Obsługa dotyku na ekranie telefonu (Nowy Input System)
             if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
@@ -126,6 +132,21 @@ namespace AppleCatch
                     item.Interact();
                 }
             }
+        }
+
+        private bool IsPointerOverUI()
+        {
+            if (UnityEngine.EventSystems.EventSystem.current == null) return false;
+
+#if ENABLE_INPUT_SYSTEM
+            if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
+            {
+                int touchId = Touchscreen.current.primaryTouch.touchId.ReadValue();
+                return UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject(touchId);
+            }
+#endif
+
+            return UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
         }
     }
 }

@@ -61,6 +61,7 @@ namespace AppleCatch
 
         // Stan gry
         public GameState CurrentState { get; private set; } = GameState.Menu;
+        public bool IsPaused { get; private set; } = false;
         public int CurrentScore { get; private set; } = 0;
         public int CurrentLives { get; private set; } = 3;
         public int HighScore { get; private set; } = 0;
@@ -74,6 +75,7 @@ namespace AppleCatch
 
         // Zdarzenia (Events) dla UI i systemów pomocniczych
         public event Action<GameState> OnGameStateChanged;
+        public event Action<bool> OnPauseToggled;
         public event Action<int> OnScoreChanged;
         public event Action<int> OnLivesChanged;
         public event Action<float> OnTimerUpdated;
@@ -109,7 +111,7 @@ namespace AppleCatch
 
         private void Update()
         {
-            if (CurrentState != GameState.Playing)
+            if (CurrentState != GameState.Playing || IsPaused)
             {
                 return;
             }
@@ -148,6 +150,11 @@ namespace AppleCatch
         /// </summary>
         public void StartGame()
         {
+            if (IsPaused)
+            {
+                SetPaused(false);
+            }
+
             CurrentScore = 0;
             CurrentLives = Mathf.Max(1, initialLives);
             ElapsedPlayTime = 0f;
@@ -175,6 +182,11 @@ namespace AppleCatch
                 return;
             }
 
+            if (IsPaused)
+            {
+                SetPaused(false);
+            }
+
             SetState(GameState.GameOver);
 
             // Audiowizualny mikro-feedback końca gry
@@ -198,6 +210,11 @@ namespace AppleCatch
         /// </summary>
         public void RestartGame()
         {
+            if (IsPaused)
+            {
+                SetPaused(false);
+            }
+
             OnGameRestarted?.Invoke();
             StartGame();
         }
@@ -207,9 +224,80 @@ namespace AppleCatch
         /// </summary>
         public void GoToMenu()
         {
+            if (IsPaused)
+            {
+                SetPaused(false);
+            }
+
             FallingItem.DestroyAllActive();
             SetState(GameState.Menu);
             Debug.Log("[GameManager] Przejście do Menu.");
+        }
+
+        private int lastPauseToggleFrame = -1;
+
+        /// <summary>
+        /// Przełącza stan pauzy (pauza / wznowienie).
+        /// Zawiera zabezpieczenie przed wielokrotnym wywołaniem w tej samej klatce.
+        /// </summary>
+        public void TogglePause()
+        {
+            if (CurrentState != GameState.Playing)
+            {
+                return;
+            }
+
+            if (Time.frameCount == lastPauseToggleFrame)
+            {
+                return;
+            }
+            lastPauseToggleFrame = Time.frameCount;
+
+            SetPaused(!IsPaused);
+        }
+
+        /// <summary>
+        /// Wstrzymuje rozgrywkę.
+        /// </summary>
+        public void PauseGame()
+        {
+            if (CurrentState != GameState.Playing)
+            {
+                return;
+            }
+
+            lastPauseToggleFrame = Time.frameCount;
+            SetPaused(true);
+        }
+
+        /// <summary>
+        /// Wznawia zapauzowaną rozgrywkę.
+        /// </summary>
+        public void ResumeGame()
+        {
+            lastPauseToggleFrame = Time.frameCount;
+            SetPaused(false);
+        }
+
+        /// <summary>
+        /// Ustawia stan pauzy i skalę czasu.
+        /// </summary>
+        public void SetPaused(bool paused)
+        {
+            if (CurrentState != GameState.Playing && paused)
+            {
+                return;
+            }
+
+            if (IsPaused == paused)
+            {
+                return;
+            }
+
+            IsPaused = paused;
+            Time.timeScale = IsPaused ? 0f : 1f;
+            OnPauseToggled?.Invoke(IsPaused);
+            Debug.Log(IsPaused ? "[GameManager] Gra zapauzowana (Time.timeScale = 0)." : "[GameManager] Gra wznowiona (Time.timeScale = 1).");
         }
 
         /// <summary>

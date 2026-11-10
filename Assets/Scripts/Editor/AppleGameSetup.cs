@@ -9,7 +9,7 @@ namespace AppleCatch.Editor
     [InitializeOnLoad]
     public static class AppleGameSetup
     {
-        private const string SetupTriggerKey = "AppleGameSetup_Triggered_v9";
+        private const string SetupTriggerKey = "AppleGameSetup_Triggered_v12";
 
         static AppleGameSetup()
         {

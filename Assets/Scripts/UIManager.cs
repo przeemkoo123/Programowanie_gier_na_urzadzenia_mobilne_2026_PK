@@ -54,6 +54,25 @@ namespace AppleCatch
         [Tooltip("Przycisk powrotu do Menu Start.")]
         [SerializeField] private Button menuButton;
 
+        [Header("Przycisk Pauzy")]
+        [Tooltip("Przycisk pauzy/wznowienia w lewym dolnym rogu ekranu.")]
+        [SerializeField] private Button pauseButton;
+
+        [Tooltip("Komponent Image ikony przycisku pauzy/wznowienia.")]
+        [SerializeField] private Image pauseButtonIcon;
+
+        [Tooltip("Sprite ikony pauzy.")]
+        [SerializeField] private Sprite pauseSprite;
+
+        [Tooltip("Sprite ikony wznowienia (play).")]
+        [SerializeField] private Sprite resumeSprite;
+
+        [Tooltip("Opcjonalna nakładka przyciemniająca ekran podczas pauzy.")]
+        [SerializeField] private GameObject pauseOverlay;
+
+        [Tooltip("Opcjonalny przycisk wznowienia na nakładce pauzy.")]
+        [SerializeField] private Button overlayResumeButton;
+
         [Header("Konfiguracja Canvas Scaler")]
         [Tooltip("Referencja do głównego Canvasa gry (jeśli pusta, wyszuka automatycznie).")]
         [SerializeField] private Canvas targetCanvas;
@@ -117,6 +136,7 @@ namespace AppleCatch
                 UpdateScoreText(GameManager.Instance.CurrentScore);
                 UpdateLivesText(GameManager.Instance.CurrentLives);
                 HandleGameStateChanged(GameManager.Instance.CurrentState);
+                UpdatePauseVisuals(GameManager.Instance.IsPaused);
             }
             else
             {
@@ -162,6 +182,9 @@ namespace AppleCatch
             GameManager.Instance.OnGameStateChanged -= HandleGameStateChanged;
             GameManager.Instance.OnGameStateChanged += HandleGameStateChanged;
 
+            GameManager.Instance.OnPauseToggled -= HandlePauseToggled;
+            GameManager.Instance.OnPauseToggled += HandlePauseToggled;
+
             GameManager.Instance.OnScoreChanged -= UpdateScoreText;
             GameManager.Instance.OnScoreChanged += UpdateScoreText;
 
@@ -177,6 +200,7 @@ namespace AppleCatch
             if (GameManager.Instance == null) return;
 
             GameManager.Instance.OnGameStateChanged -= HandleGameStateChanged;
+            GameManager.Instance.OnPauseToggled -= HandlePauseToggled;
             GameManager.Instance.OnScoreChanged -= UpdateScoreText;
             GameManager.Instance.OnLivesChanged -= UpdateLivesText;
             GameManager.Instance.OnTimerUpdated -= UpdateTimerText;
@@ -187,19 +211,46 @@ namespace AppleCatch
             if (startButton != null)
             {
                 startButton.onClick.RemoveListener(OnStartButtonClicked);
-                startButton.onClick.AddListener(OnStartButtonClicked);
+                if (startButton.onClick.GetPersistentEventCount() == 0)
+                {
+                    startButton.onClick.AddListener(OnStartButtonClicked);
+                }
             }
 
             if (restartButton != null)
             {
                 restartButton.onClick.RemoveListener(OnRestartButtonClicked);
-                restartButton.onClick.AddListener(OnRestartButtonClicked);
+                if (restartButton.onClick.GetPersistentEventCount() == 0)
+                {
+                    restartButton.onClick.AddListener(OnRestartButtonClicked);
+                }
             }
 
             if (menuButton != null)
             {
                 menuButton.onClick.RemoveListener(OnMenuButtonClicked);
-                menuButton.onClick.AddListener(OnMenuButtonClicked);
+                if (menuButton.onClick.GetPersistentEventCount() == 0)
+                {
+                    menuButton.onClick.AddListener(OnMenuButtonClicked);
+                }
+            }
+
+            if (pauseButton != null)
+            {
+                pauseButton.onClick.RemoveListener(OnPauseButtonClicked);
+                if (pauseButton.onClick.GetPersistentEventCount() == 0)
+                {
+                    pauseButton.onClick.AddListener(OnPauseButtonClicked);
+                }
+            }
+
+            if (overlayResumeButton != null)
+            {
+                overlayResumeButton.onClick.RemoveListener(OnResumeButtonClicked);
+                if (overlayResumeButton.onClick.GetPersistentEventCount() == 0)
+                {
+                    overlayResumeButton.onClick.AddListener(OnResumeButtonClicked);
+                }
             }
         }
 
@@ -218,6 +269,16 @@ namespace AppleCatch
             if (menuButton != null)
             {
                 menuButton.onClick.RemoveListener(OnMenuButtonClicked);
+            }
+
+            if (pauseButton != null)
+            {
+                pauseButton.onClick.RemoveListener(OnPauseButtonClicked);
+            }
+
+            if (overlayResumeButton != null)
+            {
+                overlayResumeButton.onClick.RemoveListener(OnResumeButtonClicked);
             }
         }
 
@@ -249,12 +310,62 @@ namespace AppleCatch
             }
         }
 
+        public void OnPauseButtonClicked()
+        {
+            GameManager.Instance?.TogglePause();
+        }
+
+        public void OnResumeButtonClicked()
+        {
+            GameManager.Instance?.ResumeGame();
+        }
+
+        private void HandlePauseToggled(bool isPaused)
+        {
+            UpdatePauseVisuals(isPaused);
+        }
+
+        public void UpdatePauseVisuals(bool isPaused)
+        {
+            if (pauseButtonIcon != null)
+            {
+                if (isPaused && resumeSprite != null)
+                {
+                    pauseButtonIcon.sprite = resumeSprite;
+                }
+                else if (!isPaused && pauseSprite != null)
+                {
+                    pauseButtonIcon.sprite = pauseSprite;
+                }
+            }
+
+            if (pauseOverlay != null)
+            {
+                pauseOverlay.SetActive(isPaused);
+            }
+        }
+
         // ==========================================
         // Reakcja na stany gry i przełączanie paneli
         // ==========================================
 
         private void HandleGameStateChanged(GameState state)
         {
+            if (pauseButton != null)
+            {
+                pauseButton.gameObject.SetActive(state == GameState.Playing);
+            }
+
+            if (pauseOverlay != null && state != GameState.Playing)
+            {
+                pauseOverlay.SetActive(false);
+            }
+
+            if (state == GameState.Playing)
+            {
+                UpdatePauseVisuals(GameManager.Instance != null && GameManager.Instance.IsPaused);
+            }
+
             switch (state)
             {
                 case GameState.Menu:
@@ -403,6 +514,13 @@ namespace AppleCatch
             if (scoreText != null)
             {
                 scoreText.text = $"Wynik: {score}";
+                if (score > 0 && JuiceEffects.Instance != null)
+                {
+                    RectTransform targetRt = (scoreText.transform.parent is RectTransform parentRt && parentRt.name == "ScoreBadge")
+                        ? parentRt
+                        : scoreText.rectTransform;
+                    JuiceEffects.Instance.PunchScaleUI(targetRt, 1.15f, 0.12f);
+                }
             }
         }
 
@@ -411,6 +529,13 @@ namespace AppleCatch
             if (livesText != null)
             {
                 livesText.text = $"Życia: {lives}";
+                if (JuiceEffects.Instance != null)
+                {
+                    RectTransform targetRt = (livesText.transform.parent is RectTransform parentRt && parentRt.name == "LivesBadge")
+                        ? parentRt
+                        : livesText.rectTransform;
+                    JuiceEffects.Instance.PunchScaleUI(targetRt, 1.18f, 0.14f);
+                }
             }
         }
 
@@ -485,6 +610,23 @@ namespace AppleCatch
             GUI.Label(new Rect(25f, 25f, 200f, 40f), scoreStr, guiLabelStyle);
             GUI.Label(new Rect(screenW - 220f, 25f, 200f, 40f), livesStr, guiLabelStyle);
             GUI.Label(new Rect((screenW - 120f) * 0.5f, 25f, 120f, 40f), timeStr, guiLabelStyle);
+
+            // Przycisk pauzy w lewym dolnym rogu (fallback OnGUI)
+            bool isPaused = GameManager.Instance.IsPaused;
+            if (GUI.Button(new Rect(20f, screenH - 80f, 140f, 60f), isPaused ? "WZNÓW" : "PAUZA", guiButtonStyle))
+            {
+                GameManager.Instance.TogglePause();
+            }
+
+            if (isPaused)
+            {
+                GUI.Box(new Rect(0f, 0f, screenW, screenH), GUIContent.none, guiBoxStyle);
+                GUI.Label(new Rect((screenW - 300f) * 0.5f, screenH * 0.4f, 300f, 50f), "PAUZA", guiTitleStyle);
+                if (GUI.Button(new Rect((screenW - 220f) * 0.5f, screenH * 0.4f + 70f, 220f, 55f), "WZNÓW GRĘ", guiButtonStyle))
+                {
+                    GameManager.Instance.ResumeGame();
+                }
+            }
         }
 
         private void DrawGameOverGUI(float screenW, float screenH)

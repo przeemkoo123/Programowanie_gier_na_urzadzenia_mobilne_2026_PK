@@ -127,6 +127,11 @@ namespace AppleCatch
 
         private void Update()
         {
+            if (GameManager.Instance != null && GameManager.Instance.IsPaused)
+            {
+                return;
+            }
+
             if (isDisappearing)
             {
                 return;
@@ -253,8 +258,8 @@ namespace AppleCatch
                 return;
             }
 
-            // Ignoruj kliknięcia poza stanem Playing
-            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
+            // Ignoruj kliknięcia poza stanem Playing lub podczas pauzy
+            if (GameManager.Instance != null && (GameManager.Instance.CurrentState != GameState.Playing || GameManager.Instance.IsPaused))
             {
                 return;
             }

@@ -48,6 +48,8 @@ namespace AppleCatch.Editor
                 Sprite gameOverSprite = FindSprite(new[] { "game_over.png", "game_over.jpeg", "game_over", "gameover" });
                 Sprite restartSprite = FindSprite(new[] { "restart.png", "restart.jpeg", "restart", "replay" });
                 Sprite titleSprite = FindSprite(new[] { "title.png", "title.jpeg", "title", "logo" });
+                Sprite pauseSprite = FindSprite(new[] { "icon_pause.png", "icon_pause", "pause" });
+                Sprite resumeSprite = FindSprite(new[] { "icon_resume.png", "icon_resume", "resume", "play" });
 
                 // 3. Utworzenie prefabów w Assets/Prefabs/ z właściwym rozmiarem colliders
                 EnsurePrefabsFolder();
@@ -73,7 +75,7 @@ namespace AppleCatch.Editor
                 SetupEventSystem();
 
                 // 10. Konfiguracja UI Canvas (Canvas Scaler 1080x1920) z panelami Menu, HUD i GameOver
-                SetupUICanvas(gameManager, titleSprite, startSprite, gameOverSprite, restartSprite);
+                SetupUICanvas(gameManager, titleSprite, startSprite, gameOverSprite, restartSprite, pauseSprite, resumeSprite);
 
                 // Zapisanie assetów oraz fizyczne zapisanie sceny na dysku
                 AssetDatabase.SaveAssets();
@@ -495,7 +497,7 @@ namespace AppleCatch.Editor
         // ==========================================
         // 10. UI Canvas (Canvas Scaler 1080x1920)
         // ==========================================
-        private static void SetupUICanvas(GameManager gm, Sprite titleSprite, Sprite startSprite, Sprite gameOverSprite, Sprite restartSprite)
+        private static void SetupUICanvas(GameManager gm, Sprite titleSprite, Sprite startSprite, Sprite gameOverSprite, Sprite restartSprite, Sprite pauseSprite, Sprite resumeSprite)
         {
             GameObject canvasGo = GameObject.Find("Canvas");
             if (canvasGo == null)
@@ -572,44 +574,220 @@ namespace AppleCatch.Editor
             // Podpięcie UnityEvent do GameManager.StartGame
             if (gm != null)
             {
-                startBtn.onClick.RemoveAllListeners();
+                ClearPersistentListeners(startBtn);
                 UnityEventTools.AddPersistentListener(startBtn.onClick, gm.StartGame);
             }
+
+            // --- Wczytanie materiałów z poświatą i cieniem oraz sprite'a kapsułki ---
+            Material scoreMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - HUD Score.mat");
+            if (scoreMat == null)
+            {
+                scoreMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - HUD Glow & Shadow.mat");
+            }
+            if (scoreMat == null)
+            {
+                scoreMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - Drop Shadow.mat");
+            }
+
+            Material livesMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - HUD Lives.mat");
+            if (livesMat == null)
+            {
+                livesMat = scoreMat;
+            }
+
+            Sprite badgeSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/ui_badge.png");
 
             // --- Panel HUD ---
             GameObject hudPanel = GetOrCreatePanel("HUDPanel", canvasGo.transform);
             EnsureCanvasGroup(hudPanel);
 
-            // Tekst Wyniku
-            GameObject scoreGo = GetOrCreateChild("ScoreText", hudPanel.transform);
+            // 1. Kapsułka / Badge pod licznik punktów (ScoreBadge)
+            GameObject scoreBadgeGo = GetOrCreateChild("ScoreBadge", hudPanel.transform);
+            RectTransform scoreBadgeRt = GetOrAddRectTransform(scoreBadgeGo);
+            scoreBadgeRt.anchorMin = new Vector2(0f, 1f);
+            scoreBadgeRt.anchorMax = new Vector2(0f, 1f);
+            scoreBadgeRt.pivot = new Vector2(0f, 1f);
+            scoreBadgeRt.anchoredPosition = new Vector2(40f, -40f);
+            scoreBadgeRt.sizeDelta = new Vector2(360f, 96f);
+            Image scoreBadgeImg = GetOrAddImage(scoreBadgeGo);
+            if (badgeSprite != null)
+            {
+                scoreBadgeImg.sprite = badgeSprite;
+                scoreBadgeImg.type = Image.Type.Sliced;
+            }
+            scoreBadgeImg.color = new Color(0.04f, 0.08f, 0.05f, 0.72f);
+            scoreBadgeImg.raycastTarget = false;
+
+            // Przeniesienie ewentualnego starego ScoreText bezpośrednio z HUD do wnętrza badge'a
+            Transform oldScoreOnHud = hudPanel.transform.Find("ScoreText");
+            if (oldScoreOnHud != null && oldScoreOnHud.parent == hudPanel.transform)
+            {
+                oldScoreOnHud.SetParent(scoreBadgeGo.transform, false);
+            }
+
+            // Tekst Wyniku z poświatą i cieniem
+            GameObject scoreGo = GetOrCreateChild("ScoreText", scoreBadgeGo.transform);
             RectTransform scoreRt = GetOrAddRectTransform(scoreGo);
-            scoreRt.anchorMin = new Vector2(0f, 1f);
-            scoreRt.anchorMax = new Vector2(0f, 1f);
-            scoreRt.pivot = new Vector2(0f, 1f);
-            scoreRt.anchoredPosition = new Vector2(60f, -60f);
-            scoreRt.sizeDelta = new Vector2(450f, 110f);
+            scoreRt.anchorMin = Vector2.zero;
+            scoreRt.anchorMax = Vector2.one;
+            scoreRt.offsetMin = new Vector2(16f, 0f);
+            scoreRt.offsetMax = new Vector2(-16f, 0f);
             TextMeshProUGUI scoreTmp = GetOrAddTMP(scoreGo);
             scoreTmp.text = "Wynik: 0";
-            scoreTmp.fontSize = 62;
+            scoreTmp.fontSize = 54;
             scoreTmp.fontStyle = FontStyles.Bold;
-            scoreTmp.color = Color.white;
+            scoreTmp.alignment = TextAlignmentOptions.Center;
+            scoreTmp.color = new Color(1f, 0.94f, 0.35f, 1f); // Promienny, złocisty żółty
+            if (scoreMat != null)
+            {
+                scoreTmp.fontSharedMaterial = scoreMat;
+            }
             scoreTmp.raycastTarget = false;
 
-            // Tekst Żyć
-            GameObject livesGo = GetOrCreateChild("LivesText", hudPanel.transform);
+            // 2. Kapsułka / Badge pod licznik żyć (LivesBadge)
+            GameObject livesBadgeGo = GetOrCreateChild("LivesBadge", hudPanel.transform);
+            RectTransform livesBadgeRt = GetOrAddRectTransform(livesBadgeGo);
+            livesBadgeRt.anchorMin = new Vector2(1f, 1f);
+            livesBadgeRt.anchorMax = new Vector2(1f, 1f);
+            livesBadgeRt.pivot = new Vector2(1f, 1f);
+            livesBadgeRt.anchoredPosition = new Vector2(-40f, -40f);
+            livesBadgeRt.sizeDelta = new Vector2(320f, 96f);
+            Image livesBadgeImg = GetOrAddImage(livesBadgeGo);
+            if (badgeSprite != null)
+            {
+                livesBadgeImg.sprite = badgeSprite;
+                livesBadgeImg.type = Image.Type.Sliced;
+            }
+            livesBadgeImg.color = new Color(0.12f, 0.04f, 0.04f, 0.72f);
+            livesBadgeImg.raycastTarget = false;
+
+            // Przeniesienie ewentualnego starego LivesText bezpośrednio z HUD do wnętrza badge'a
+            Transform oldLivesOnHud = hudPanel.transform.Find("LivesText");
+            if (oldLivesOnHud != null && oldLivesOnHud.parent == hudPanel.transform)
+            {
+                oldLivesOnHud.SetParent(livesBadgeGo.transform, false);
+            }
+
+            // Tekst Żyć z poświatą i cieniem
+            GameObject livesGo = GetOrCreateChild("LivesText", livesBadgeGo.transform);
             RectTransform livesRt = GetOrAddRectTransform(livesGo);
-            livesRt.anchorMin = new Vector2(1f, 1f);
-            livesRt.anchorMax = new Vector2(1f, 1f);
-            livesRt.pivot = new Vector2(1f, 1f);
-            livesRt.anchoredPosition = new Vector2(-60f, -60f);
-            livesRt.sizeDelta = new Vector2(450f, 110f);
+            livesRt.anchorMin = Vector2.zero;
+            livesRt.anchorMax = Vector2.one;
+            livesRt.offsetMin = new Vector2(16f, 0f);
+            livesRt.offsetMax = new Vector2(-16f, 0f);
             TextMeshProUGUI livesTmp = GetOrAddTMP(livesGo);
             livesTmp.text = "Życia: 3";
-            livesTmp.fontSize = 62;
+            livesTmp.fontSize = 54;
             livesTmp.fontStyle = FontStyles.Bold;
-            livesTmp.alignment = TextAlignmentOptions.Right;
-            livesTmp.color = new Color(1f, 0.35f, 0.35f);
+            livesTmp.alignment = TextAlignmentOptions.Center;
+            livesTmp.color = new Color(1f, 0.35f, 0.35f, 1f); // Nasycona, kontrastowa czerwień serca
+            if (livesMat != null)
+            {
+                livesTmp.fontSharedMaterial = livesMat;
+            }
             livesTmp.raycastTarget = false;
+
+            // 3. Nakładka Pauzy (PauseOverlay)
+            GameObject pauseOverlayGo = GetOrCreateChild("PauseOverlay", hudPanel.transform);
+            RectTransform pauseOverlayRt = GetOrAddRectTransform(pauseOverlayGo);
+            pauseOverlayRt.anchorMin = Vector2.zero;
+            pauseOverlayRt.anchorMax = Vector2.one;
+            pauseOverlayRt.offsetMin = Vector2.zero;
+            pauseOverlayRt.offsetMax = Vector2.zero;
+            Image pauseOverlayBg = GetOrAddImage(pauseOverlayGo);
+            pauseOverlayBg.color = new Color(0f, 0f, 0f, 0.65f);
+            pauseOverlayBg.raycastTarget = true; // Blokuje dotyk w spadające elementy podczas pauzy
+
+            // Tekst "PAUZA"
+            GameObject pauseTitleGo = GetOrCreateChild("PauseTitle", pauseOverlayGo.transform);
+            RectTransform pauseTitleRt = GetOrAddRectTransform(pauseTitleGo);
+            pauseTitleRt.anchorMin = new Vector2(0.5f, 0.58f);
+            pauseTitleRt.anchorMax = new Vector2(0.5f, 0.58f);
+            pauseTitleRt.pivot = new Vector2(0.5f, 0.5f);
+            pauseTitleRt.sizeDelta = new Vector2(700f, 120f);
+            pauseTitleRt.anchoredPosition = Vector2.zero;
+            TextMeshProUGUI pauseTitleTmp = GetOrAddTMP(pauseTitleGo);
+            pauseTitleTmp.text = "PAUZA";
+            pauseTitleTmp.fontSize = 72;
+            pauseTitleTmp.fontStyle = FontStyles.Bold;
+            pauseTitleTmp.alignment = TextAlignmentOptions.Center;
+            pauseTitleTmp.color = Color.white;
+            if (scoreMat != null)
+            {
+                pauseTitleTmp.fontSharedMaterial = scoreMat;
+            }
+            pauseTitleTmp.raycastTarget = false;
+
+            // Duży przycisk "WZNÓW GRĘ" na nakładce
+            GameObject overlayResumeBtnGo = GetOrCreateChild("OverlayResumeButton", pauseOverlayGo.transform);
+            RectTransform orbRt = GetOrAddRectTransform(overlayResumeBtnGo);
+            orbRt.anchorMin = new Vector2(0.5f, 0.44f);
+            orbRt.anchorMax = new Vector2(0.5f, 0.44f);
+            orbRt.pivot = new Vector2(0.5f, 0.5f);
+            orbRt.sizeDelta = new Vector2(460f, 110f);
+            orbRt.anchoredPosition = Vector2.zero;
+            Image orbImg = GetOrAddImage(overlayResumeBtnGo);
+            if (badgeSprite != null)
+            {
+                orbImg.sprite = badgeSprite;
+                orbImg.type = Image.Type.Sliced;
+            }
+            orbImg.color = new Color(0.18f, 0.65f, 0.28f, 1f);
+            Button overlayResumeBtn = GetOrAddButton(overlayResumeBtnGo);
+            overlayResumeBtn.targetGraphic = orbImg;
+            SetupButtonText(overlayResumeBtnGo, "WZNÓW GRĘ");
+
+            if (gm != null)
+            {
+                ClearPersistentListeners(overlayResumeBtn);
+                UnityEventTools.AddPersistentListener(overlayResumeBtn.onClick, gm.ResumeGame);
+            }
+
+            // Domyślnie nakładka pauzy jest ukryta
+            pauseOverlayGo.SetActive(false);
+
+            // 4. Mały przycisk Pauzy w lewym dolnym rogu ekranu (PauseButton)
+            // Umieszczony jako ostatnie dziecko hudPanel, aby był na wierzchu i klikalny
+            GameObject pauseBtnGo = GetOrCreateChild("PauseButton", hudPanel.transform);
+            pauseBtnGo.transform.SetAsLastSibling();
+            RectTransform pauseBtnRt = GetOrAddRectTransform(pauseBtnGo);
+            pauseBtnRt.anchorMin = new Vector2(0f, 0f);
+            pauseBtnRt.anchorMax = new Vector2(0f, 0f);
+            pauseBtnRt.pivot = new Vector2(0f, 0f);
+            pauseBtnRt.anchoredPosition = new Vector2(40f, 40f);
+            pauseBtnRt.sizeDelta = new Vector2(110f, 110f);
+            Image pauseBtnImg = GetOrAddImage(pauseBtnGo);
+            if (badgeSprite != null)
+            {
+                pauseBtnImg.sprite = badgeSprite;
+                pauseBtnImg.type = Image.Type.Sliced;
+            }
+            pauseBtnImg.color = new Color(0.06f, 0.10f, 0.08f, 0.85f);
+            Button pauseBtn = GetOrAddButton(pauseBtnGo);
+            pauseBtn.targetGraphic = pauseBtnImg;
+
+            // Ikona wewnątrz przycisku pauzy
+            GameObject pauseIconGo = GetOrCreateChild("Icon", pauseBtnGo.transform);
+            RectTransform pauseIconRt = GetOrAddRectTransform(pauseIconGo);
+            pauseIconRt.anchorMin = new Vector2(0.5f, 0.5f);
+            pauseIconRt.anchorMax = new Vector2(0.5f, 0.5f);
+            pauseIconRt.pivot = new Vector2(0.5f, 0.5f);
+            pauseIconRt.anchoredPosition = Vector2.zero;
+            pauseIconRt.sizeDelta = new Vector2(56f, 56f);
+            Image pauseIconImg = GetOrAddImage(pauseIconGo);
+            pauseIconImg.raycastTarget = false;
+            if (pauseSprite != null)
+            {
+                pauseIconImg.sprite = pauseSprite;
+                pauseIconImg.preserveAspect = true;
+                pauseIconImg.color = Color.white;
+            }
+
+            if (gm != null)
+            {
+                ClearPersistentListeners(pauseBtn);
+                UnityEventTools.AddPersistentListener(pauseBtn.onClick, gm.TogglePause);
+            }
 
             // --- Panel Game Over ---
             GameObject gameOverPanel = GetOrCreatePanel("GameOverPanel", canvasGo.transform);
@@ -649,6 +827,10 @@ namespace AppleCatch.Editor
             finalScoreTmp.fontStyle = FontStyles.Bold;
             finalScoreTmp.alignment = TextAlignmentOptions.Center;
             finalScoreTmp.color = Color.white;
+            if (scoreMat != null)
+            {
+                finalScoreTmp.fontSharedMaterial = scoreMat;
+            }
             finalScoreTmp.raycastTarget = false;
 
             // Tekst najlepszego wyniku
@@ -664,6 +846,10 @@ namespace AppleCatch.Editor
             bestScoreTmp.fontSize = 44;
             bestScoreTmp.alignment = TextAlignmentOptions.Center;
             bestScoreTmp.color = new Color(1f, 0.85f, 0.3f);
+            if (scoreMat != null)
+            {
+                bestScoreTmp.fontSharedMaterial = scoreMat;
+            }
             bestScoreTmp.raycastTarget = false;
 
             // Przycisk Restart (Image + Button)
@@ -691,7 +877,7 @@ namespace AppleCatch.Editor
 
             if (gm != null)
             {
-                restartBtn.onClick.RemoveAllListeners();
+                ClearPersistentListeners(restartBtn);
                 UnityEventTools.AddPersistentListener(restartBtn.onClick, gm.RestartGame);
             }
 
@@ -711,7 +897,7 @@ namespace AppleCatch.Editor
 
             if (gm != null)
             {
-                menuBtn.onClick.RemoveAllListeners();
+                ClearPersistentListeners(menuBtn);
                 UnityEventTools.AddPersistentListener(menuBtn.onClick, gm.GoToMenu);
             }
 
@@ -728,6 +914,12 @@ namespace AppleCatch.Editor
             uiSo.FindProperty("bestScoreText").objectReferenceValue = bestScoreTmp;
             uiSo.FindProperty("restartButton").objectReferenceValue = restartBtn;
             uiSo.FindProperty("menuButton").objectReferenceValue = menuBtn;
+            uiSo.FindProperty("pauseButton").objectReferenceValue = pauseBtn;
+            uiSo.FindProperty("pauseButtonIcon").objectReferenceValue = pauseIconImg;
+            uiSo.FindProperty("pauseSprite").objectReferenceValue = pauseSprite;
+            uiSo.FindProperty("resumeSprite").objectReferenceValue = resumeSprite;
+            uiSo.FindProperty("pauseOverlay").objectReferenceValue = pauseOverlayGo;
+            uiSo.FindProperty("overlayResumeButton").objectReferenceValue = overlayResumeBtn;
             uiSo.FindProperty("targetCanvas").objectReferenceValue = canvas;
             uiSo.FindProperty("autoConfigureCanvasScaler").boolValue = true;
             uiSo.ApplyModifiedProperties();
@@ -828,6 +1020,16 @@ namespace AppleCatch.Editor
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = Color.white;
             tmp.raycastTarget = false;
+        }
+
+        private static void ClearPersistentListeners(Button btn)
+        {
+            if (btn == null) return;
+            int count = btn.onClick.GetPersistentEventCount();
+            for (int i = count - 1; i >= 0; i--)
+            {
+                UnityEventTools.RemovePersistentListener(btn.onClick, i);
+            }
         }
     }
 }

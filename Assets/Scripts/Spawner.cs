@@ -183,6 +183,11 @@ namespace AppleCatch
         /// </summary>
         private void SpawnItem()
         {
+            if (GameManager.Instance != null && GameManager.Instance.IsPaused)
+            {
+                return;
+            }
+
             // Losowanie typu obiektu
             float roll = Random.Range(0f, 100f);
             FallingItem prefabToSpawn = (roll < pineconeChancePercent) ? pineconePrefab : applePrefab;
