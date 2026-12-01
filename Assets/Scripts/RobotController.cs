@@ -58,6 +58,9 @@ namespace PostApoRobot
         [Tooltip("Korekta kąta obrotu zależna od orientacji bazowego sprite'a (-90 dla sprite'a skierowanego w górę, 0 w prawo).")]
         [SerializeField] private float spriteRotationOffset = -90f;
 
+        [Tooltip("Czy obracać grafikę w kierunku ruchu (wyłączane automatycznie przy użyciu RobotAnimator ze sprite'ami kierunkowymi).")]
+        [SerializeField] private bool rotateGraphicsWithMovement = true;
+
         [Header("Granice Mapy")]
         [Tooltip("Ograniczenia pozycji robota na mapie.")]
         [SerializeField] private MapBounds mapBounds = new MapBounds(-25f, 25f, -25f, 25f);
@@ -86,14 +89,18 @@ namespace PostApoRobot
         public bool IsInvincible { get; private set; }
         public bool IsAlive => CurrentHealth > 0;
         public MapBounds Bounds => mapBounds;
+        public Vector2 MoveInput => moveInput;
+        public Vector2 FacingDirection => lastMoveDirection;
+        public bool IsMoving => CanControl && moveInput.sqrMagnitude > 0.001f;
         private bool CanControl => IsAlive && (GameManager.Instance == null || GameManager.Instance.CurrentState == GameState.Playing);
 
         public event Action<int, int> OnHealthChanged;
         public event Action OnRobotDestroyed;
 
         private Rigidbody2D rb;
+        private RobotAnimator robotAnimator;
         private Vector2 moveInput;
-        private Vector2 lastMoveDirection = Vector2.up;
+        private Vector2 lastMoveDirection = Vector2.down;
         private Vector2 knockbackVelocity;
         private float knockbackTimer;
         private Coroutine invincibilityCoroutine;
@@ -103,6 +110,12 @@ namespace PostApoRobot
             rb = GetComponent<Rigidbody2D>();
             rb.gravityScale = 0f;
             rb.freezeRotation = true;
+
+            robotAnimator = GetComponent<RobotAnimator>();
+            if (robotAnimator != null)
+            {
+                rotateGraphicsWithMovement = false;
+            }
 
             if (graphicsTransform == null)
             {
@@ -211,7 +224,7 @@ namespace PostApoRobot
             ResetHealth();
 
             moveInput = Vector2.zero;
-            lastMoveDirection = Vector2.up;
+            lastMoveDirection = Vector2.down;
             knockbackVelocity = Vector2.zero;
             knockbackTimer = 0f;
 
@@ -228,6 +241,16 @@ namespace PostApoRobot
             {
                 graphicsTransform.rotation = Quaternion.identity;
             }
+
+            robotAnimator?.ResetAnimation();
+        }
+
+        /// <summary>
+        /// Uruchamia animację zbierania śmieci, jeśli przypięty jest RobotAnimator.
+        /// </summary>
+        public void PlayCollectAnimation()
+        {
+            robotAnimator?.PlayCollectAnimation();
         }
 
         /// <summary>
@@ -294,12 +317,18 @@ namespace PostApoRobot
 
         private void RotateGraphicsTowardsMovement()
         {
-            if (graphicsTransform == null || moveInput.sqrMagnitude <= 0.001f)
+            if (moveInput.sqrMagnitude <= 0.001f)
             {
                 return;
             }
 
             lastMoveDirection = moveInput.normalized;
+
+            if (!rotateGraphicsWithMovement || graphicsTransform == null)
+            {
+                return;
+            }
+
             float targetAngle = Mathf.Atan2(lastMoveDirection.y, lastMoveDirection.x) * Mathf.Rad2Deg + spriteRotationOffset;
             Quaternion targetRotation = Quaternion.Euler(0f, 0f, targetAngle);
             graphicsTransform.rotation = Quaternion.RotateTowards(

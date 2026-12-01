@@ -26,7 +26,27 @@ namespace PostApoRobot
         [Tooltip("Chwilowe powiększenie na początku animacji zebrania.")]
         [SerializeField, Min(1f)] private float punchScaleMultiplier = 1.25f;
 
+        [Header("Podświetlenie Przedmiotu")]
+        [Tooltip("Czy wyświetlać pulsującą poświatę za śmieciem dla lepszej widoczności.")]
+        [SerializeField] private bool enableHighlight = true;
+
+        [Tooltip("Kolor i przezroczystość poświaty podświetlenia.")]
+        [SerializeField] private Color highlightColor = new Color(1f, 0.9f, 0.42f, 0.42f);
+
+        [Tooltip("Prędkość pulsowania poświaty.")]
+        [SerializeField, Min(0f)] private float highlightPulseSpeed = 3.2f;
+
+        [Tooltip("Amplituda zmiany skali podczas pulsowania.")]
+        [SerializeField, Range(0f, 0.4f)] private float highlightPulseScale = 0.14f;
+
+        [Tooltip("Mnożnik rozmiaru poświaty względem wielkości sprite'a śmiecia.")]
+        [SerializeField, Range(0.5f, 2.5f)] private float highlightSizeMultiplier = 1.28f;
+
         private Collider2D triggerCollider;
+        private SpriteRenderer itemRenderer;
+        private SpriteRenderer highlightRenderer;
+        private Vector3 highlightBaseScale = Vector3.one;
+        private float pulsePhase;
         private bool isCollected;
 
         private void Awake()
@@ -36,6 +56,26 @@ namespace PostApoRobot
             {
                 triggerCollider.isTrigger = true;
             }
+
+            itemRenderer = GetComponentInChildren<SpriteRenderer>();
+            pulsePhase = Random.Range(0f, Mathf.PI * 2f);
+            InitializeHighlight();
+        }
+
+        private void Update()
+        {
+            if (isCollected || highlightRenderer == null)
+            {
+                return;
+            }
+
+            float pulse = (Mathf.Sin(Time.time * highlightPulseSpeed + pulsePhase) + 1f) * 0.5f;
+            float scaleMult = 1f + (pulse - 0.5f) * 2f * highlightPulseScale;
+            highlightRenderer.transform.localScale = highlightBaseScale * scaleMult;
+
+            Color c = highlightColor;
+            c.a = highlightColor.a * (0.7f + 0.3f * pulse);
+            highlightRenderer.color = c;
         }
 
         private void OnEnable()
@@ -67,7 +107,8 @@ namespace PostApoRobot
                 return;
             }
 
-            if (!IsRobot(other))
+            RobotController robot = other.GetComponentInParent<RobotController>();
+            if (!other.CompareTag("Player") && robot == null)
             {
                 return;
             }
@@ -79,17 +120,14 @@ namespace PostApoRobot
                 triggerCollider.enabled = false;
             }
 
+            robot?.PlayCollectAnimation();
+
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.CollectTrash();
             }
 
             StartCoroutine(PlayCollectScaleAndDestroy());
-        }
-
-        private static bool IsRobot(Collider2D other)
-        {
-            return other.CompareTag("Player") || other.GetComponentInParent<RobotController>() != null;
         }
 
         private IEnumerator PlayCollectScaleAndDestroy()
@@ -119,6 +157,32 @@ namespace PostApoRobot
             }
 
             Destroy(gameObject);
+        }
+
+        private void InitializeHighlight()
+        {
+            if (!enableHighlight || itemRenderer == null)
+            {
+                return;
+            }
+
+            GameObject glowGo = new GameObject("HighlightGlow");
+            glowGo.transform.SetParent(transform, false);
+            glowGo.transform.localPosition = Vector3.zero;
+
+            highlightRenderer = glowGo.AddComponent<SpriteRenderer>();
+            highlightRenderer.sprite = ProceduralSpriteUtility.GetSoftDiscSprite();
+            highlightRenderer.sharedMaterial = itemRenderer.sharedMaterial;
+            highlightRenderer.color = highlightColor;
+            highlightRenderer.sortingLayerID = itemRenderer.sortingLayerID;
+            highlightRenderer.sortingOrder = itemRenderer.sortingOrder - 1;
+
+            float spriteSize = itemRenderer.sprite != null
+                ? Mathf.Max(itemRenderer.sprite.bounds.size.x, itemRenderer.sprite.bounds.size.y)
+                : 1f;
+            float scaledSize = Mathf.Max(0.5f, spriteSize * highlightSizeMultiplier);
+            highlightBaseScale = new Vector3(scaledSize, scaledSize, 1f);
+            glowGo.transform.localScale = highlightBaseScale;
         }
     }
 }

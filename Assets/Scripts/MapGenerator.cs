@@ -12,6 +12,10 @@ namespace PostApoRobot
         private const string GroundContainerName = "GroundContainer";
         private const string SpawnedObjectsContainerName = "SpawnedObjectsContainer";
         private const string BackgroundSortingLayerName = "Background";
+        private const string LastSpawnXKey = "PostApoRobot_LastSpawnX";
+        private const string LastSpawnYKey = "PostApoRobot_LastSpawnY";
+        private const string HasLastSpawnKey = "PostApoRobot_HasLastSpawn";
+        private const int MaxPlayerSpawnAttempts = 30;
 
         [Header("Tło Mapy")]
         [Tooltip("Prefab pojedynczego kafelka tła (zawierający SpriteRenderer z bezszwową grafiką).")]
@@ -24,7 +28,7 @@ namespace PostApoRobot
         [SerializeField, Min(0.1f)] private float tileSize = 20f;
 
         [Header("Zasady Rozmieszczania")]
-        [Tooltip("Promień bezpiecznej strefy wokół punktu startowego (0, 0), wolny od przeszkód i śmieci.")]
+        [Tooltip("Promień bezpiecznej strefy wokół wylosowanego punktu startowego robota, wolny od przeszkód i śmieci.")]
         [SerializeField, Min(0f)] private float safeStartRadius = 5f;
 
         [Tooltip("Minimalny odstęp między dowolnymi dwoma obiektami na mapie.")]
@@ -35,6 +39,16 @@ namespace PostApoRobot
 
         [Tooltip("Maksymalna liczba prób wylosowania poprawnej pozycji dla pojedynczego obiektu.")]
         [SerializeField, Min(1)] private int maxSpawnAttemptsPerObject = 50;
+
+        [Header("Losowość i Spawn Robota")]
+        [Tooltip("Czy losować nowe ziarno generatora przed każdą rundą i uruchomieniem gry.")]
+        [SerializeField] private bool useRandomSeed = true;
+
+        [Tooltip("Minimalny margines od krawędzi mapy przy losowaniu punktu startowego robota.")]
+        [SerializeField, Min(0f)] private float playerSpawnEdgeMargin = 6f;
+
+        [Tooltip("Minimalny dystans od poprzedniego punktu startowego robota (również między uruchomieniami gry).")]
+        [SerializeField, Min(0f)] private float minDistanceFromPreviousSpawn = 15f;
 
         [Header("Śmieci do Zebrania")]
         [Tooltip("Tablica prefabów śmieci możliwych do wylosowania na mapie.")]
@@ -54,28 +68,56 @@ namespace PostApoRobot
         [Tooltip("Czy automatycznie wygenerować mapę przy starcie sceny.")]
         [SerializeField] private bool generateOnStart = true;
 
+        public Vector2 PlayerSpawnPosition { get; private set; }
+
+        private static int generationCounter;
         private Transform groundContainer;
         private Transform spawnedObjectsContainer;
+        private bool hasLastPlayerSpawn;
+        private Vector2 lastPlayerSpawn;
 
         private void Start()
         {
             if (generateOnStart)
             {
                 GenerateMap();
+
+                if (GameManager.Instance == null || GameManager.Instance.CurrentState == GameState.Menu)
+                {
+                    RobotController robot = FindAnyObjectByType<RobotController>();
+                    if (robot != null)
+                    {
+                        robot.ResetRobot(PlayerSpawnPosition);
+                    }
+
+                    CameraFollow camFollow = FindAnyObjectByType<CameraFollow>();
+                    if (camFollow != null)
+                    {
+                        camFollow.SnapToTarget();
+                    }
+                }
             }
         }
 
         /// <summary>
-        /// Czyści poprzednią mapę, buduje siatkę bezszwowego tła oraz losuje przeszkody i śmieci.
+        /// Czyści poprzednią mapę, losuje nową pozycję startową robota,
+        /// buduje siatkę bezszwowego tła oraz losuje przeszkody i śmieci.
         /// Zwraca dokładną liczbę utworzonych obiektów śmieci w tej rundzie.
         /// </summary>
         public int GenerateMap()
         {
+            if (useRandomSeed)
+            {
+                InitializeRandomSeed();
+            }
+
             EnsureContainers();
             ClearContainer(groundContainer);
             ClearContainer(spawnedObjectsContainer);
 
             BuildGroundGrid();
+
+            PlayerSpawnPosition = PickRandomPlayerSpawn();
 
             List<Vector2> placedPositions = new List<Vector2>(totalObstaclesToSpawn + totalTrashToSpawn);
 
@@ -83,6 +125,7 @@ namespace PostApoRobot
                 obstaclePrefabs,
                 totalObstaclesToSpawn,
                 randomZRotation: true,
+                PlayerSpawnPosition,
                 placedPositions,
                 spawnedObjectsContainer);
 
@@ -90,10 +133,81 @@ namespace PostApoRobot
                 trashPrefabs,
                 totalTrashToSpawn,
                 randomZRotation: false,
+                PlayerSpawnPosition,
                 placedPositions,
                 spawnedObjectsContainer);
 
             return spawnedTrashCount;
+        }
+
+        private static void InitializeRandomSeed()
+        {
+            int seed = unchecked(System.Environment.TickCount ^ System.Guid.NewGuid().GetHashCode() ^ (++generationCounter * 7919));
+            Random.InitState(seed);
+        }
+
+        private Vector2 PickRandomPlayerSpawn()
+        {
+            if (Application.isPlaying && !hasLastPlayerSpawn && PlayerPrefs.GetInt(HasLastSpawnKey, 0) == 1)
+            {
+                lastPlayerSpawn = new Vector2(
+                    PlayerPrefs.GetFloat(LastSpawnXKey, 0f),
+                    PlayerPrefs.GetFloat(LastSpawnYKey, 0f));
+                hasLastPlayerSpawn = true;
+            }
+
+            float margin = Mathf.Max(edgeMargin, playerSpawnEdgeMargin);
+            float halfWidth = Mathf.Max(0f, mapSize.x * 0.5f - margin);
+            float halfHeight = Mathf.Max(0f, mapSize.y * 0.5f - margin);
+            float minPrevSqr = minDistanceFromPreviousSpawn * minDistanceFromPreviousSpawn;
+
+            Vector2 chosen = Vector2.zero;
+            Vector2 bestCandidate = Vector2.zero;
+            float bestSqrDist = -1f;
+
+            for (int attempt = 0; attempt < MaxPlayerSpawnAttempts; attempt++)
+            {
+                Vector2 candidate = new Vector2(
+                    Random.Range(-halfWidth, halfWidth),
+                    Random.Range(-halfHeight, halfHeight));
+
+                if (!hasLastPlayerSpawn)
+                {
+                    chosen = candidate;
+                    break;
+                }
+
+                float sqrDist = (candidate - lastPlayerSpawn).sqrMagnitude;
+                if (sqrDist > bestSqrDist)
+                {
+                    bestSqrDist = sqrDist;
+                    bestCandidate = candidate;
+                }
+
+                if (sqrDist >= minPrevSqr)
+                {
+                    chosen = candidate;
+                    break;
+                }
+
+                if (attempt == MaxPlayerSpawnAttempts - 1)
+                {
+                    chosen = bestCandidate;
+                }
+            }
+
+            hasLastPlayerSpawn = true;
+            lastPlayerSpawn = chosen;
+
+            if (Application.isPlaying)
+            {
+                PlayerPrefs.SetFloat(LastSpawnXKey, chosen.x);
+                PlayerPrefs.SetFloat(LastSpawnYKey, chosen.y);
+                PlayerPrefs.SetInt(HasLastSpawnKey, 1);
+                PlayerPrefs.Save();
+            }
+
+            return chosen;
         }
 
         private void EnsureContainers()
@@ -187,6 +301,7 @@ namespace PostApoRobot
             GameObject[] prefabs,
             int targetCount,
             bool randomZRotation,
+            Vector2 safeCenter,
             List<Vector2> placedPositions,
             Transform parent)
         {
@@ -212,6 +327,7 @@ namespace PostApoRobot
                 if (!TryFindValidPosition(
                         spawnHalfWidth,
                         spawnHalfHeight,
+                        safeCenter,
                         safeStartSqr,
                         minDistSqr,
                         placedPositions,
@@ -236,6 +352,7 @@ namespace PostApoRobot
         private bool TryFindValidPosition(
             float halfWidth,
             float halfHeight,
+            Vector2 safeCenter,
             float safeStartSqr,
             float minDistSqr,
             List<Vector2> placedPositions,
@@ -247,7 +364,7 @@ namespace PostApoRobot
                     Random.Range(-halfWidth, halfWidth),
                     Random.Range(-halfHeight, halfHeight));
 
-                if (candidate.sqrMagnitude < safeStartSqr)
+                if ((candidate - safeCenter).sqrMagnitude < safeStartSqr)
                 {
                     continue;
                 }
@@ -308,7 +425,8 @@ namespace PostApoRobot
             Gizmos.DrawWireCube(Vector3.zero, new Vector3(innerWidth, innerHeight, 0f));
 
             Gizmos.color = new Color(0.2f, 0.9f, 0.4f, 0.85f);
-            Gizmos.DrawWireSphere(Vector3.zero, safeStartRadius);
+            Vector3 safeCenter = Application.isPlaying ? (Vector3)PlayerSpawnPosition : Vector3.zero;
+            Gizmos.DrawWireSphere(safeCenter, safeStartRadius);
         }
     }
 }

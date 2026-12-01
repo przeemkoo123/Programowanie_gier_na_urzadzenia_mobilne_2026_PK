@@ -46,7 +46,7 @@ TextureImporter:
   nPOTScale: 0
   lightmap: 0
   compressionQuality: 50
-  spriteMode: 1
+  spriteMode: 2
   spriteExtrude: 1
   spriteMeshType: 1
   alignment: 0
@@ -115,23 +115,265 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: robot_0
+      name: robot_down
       rect:
         serializedVersion: 2
-        x: 0
-        y: 0
-        width: 1024
-        height: 765
-      alignment: 0
-      pivot: {x: 0, y: 0}
+        x: 546
+        y: 272
+        width: 189
+        height: 216
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4537}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: b6422c8ed34aba1e0800000000000000
-      internalID: -2185472608353246101
+      spriteID: c4d1e1fcbeb85260b95e515f6090f97b
+      internalID: 21300000
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: robot_diag_down_left
+      rect:
+        serializedVersion: 2
+        x: 42
+        y: 501
+        width: 209
+        height: 239
+      alignment: 9
+      pivot: {x: 0.5, y: 0.41}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6534c107d52058cc8da532c79a9d5344
+      internalID: 21300002
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: robot_diag_down_right
+      rect:
+        serializedVersion: 2
+        x: 287
+        y: 500
+        width: 214
+        height: 198
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4949}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fe6d9efd0a0e55808d22f87a7e8a8c4c
+      internalID: 21300004
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: robot_diag_up_left
+      rect:
+        serializedVersion: 2
+        x: 535
+        y: 499
+        width: 211
+        height: 210
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4667}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0e4227442f8755f0b76abfac1dcca31a
+      internalID: 21300006
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: robot_diag_up_right
+      rect:
+        serializedVersion: 2
+        x: 782
+        y: 499
+        width: 208
+        height: 212
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4623}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6eb02ea02ffd5dabb0a86c89b8694332
+      internalID: 21300008
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: robot_left
+      rect:
+        serializedVersion: 2
+        x: 51
+        y: 272
+        width: 170
+        height: 210
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4667}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 014fa0443e67527d939ae19b83a78a84
+      internalID: 21300010
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: robot_right
+      rect:
+        serializedVersion: 2
+        x: 309
+        y: 272
+        width: 170
+        height: 210
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4667}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ea7010ab200351e8aea4a8729878a469
+      internalID: 21300012
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: robot_up
+      rect:
+        serializedVersion: 2
+        x: 799
+        y: 272
+        width: 188
+        height: 211
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4645}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a5468850fd5256b88a241011345071b3
+      internalID: 21300014
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: robot_collect_0
+      rect:
+        serializedVersion: 2
+        x: 36
+        y: 17
+        width: 229
+        height: 244
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4016}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2d59416b99eb5d77bdc6ae2cd8667a56
+      internalID: 21300016
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: robot_collect_1
+      rect:
+        serializedVersion: 2
+        x: 278
+        y: 17
+        width: 232
+        height: 244
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4016}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 61193147179659b7b628876088298ea0
+      internalID: 21300018
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: robot_collect_2
+      rect:
+        serializedVersion: 2
+        x: 514
+        y: 17
+        width: 241
+        height: 249
+      alignment: 9
+      pivot: {x: 0.5, y: 0.3936}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8f72a00532175824b1a891518a6b41df
+      internalID: 21300020
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: robot_collect_3
+      rect:
+        serializedVersion: 2
+        x: 783
+        y: 17
+        width: 214
+        height: 251
+      alignment: 9
+      pivot: {x: 0.5, y: 0.3904}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2c819fbff98a572c92e1703e9234dfcd
+      internalID: 21300022
       vertices: []
       indices: 
       edges: []
@@ -149,7 +391,19 @@ TextureImporter:
     secondaryTextures: []
     spriteCustomMetadata:
       entries: []
-    nameFileIdTable: {}
+    nameFileIdTable:
+      robot_down: 21300000
+      robot_diag_down_left: 21300002
+      robot_diag_down_right: 21300004
+      robot_diag_up_left: 21300006
+      robot_diag_up_right: 21300008
+      robot_left: 21300010
+      robot_right: 21300012
+      robot_up: 21300014
+      robot_collect_0: 21300016
+      robot_collect_1: 21300018
+      robot_collect_2: 21300020
+      robot_collect_3: 21300022
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

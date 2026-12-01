@@ -43,19 +43,7 @@ namespace PostApoRobot
 
         private void Start()
         {
-            if (target == null)
-            {
-                RobotController robot = FindAnyObjectByType<RobotController>();
-                if (robot != null)
-                {
-                    target = robot.transform;
-                    targetRobot = robot;
-                }
-            }
-            else
-            {
-                targetRobot = target.GetComponent<RobotController>();
-            }
+            ResolveTarget();
         }
 
         private void LateUpdate()
@@ -93,6 +81,53 @@ namespace PostApoRobot
         {
             target = newTarget;
             targetRobot = newTarget != null ? newTarget.GetComponent<RobotController>() : null;
+        }
+
+        /// <summary>
+        /// Natychmiast ustawia kamerę nad celem (bez wygładzania) i resetuje prędkość SmoothDamp.
+        /// </summary>
+        public void SnapToTarget()
+        {
+            if (cam == null)
+            {
+                cam = GetComponent<Camera>();
+            }
+
+            ResolveTarget();
+            if (target == null)
+            {
+                return;
+            }
+
+            velocity = Vector3.zero;
+            Vector3 snapped = new Vector3(
+                target.position.x + offset.x,
+                target.position.y + offset.y,
+                fixedZ);
+
+            if (clampToMapBounds)
+            {
+                snapped = ClampToCameraBounds(snapped);
+            }
+
+            transform.position = snapped;
+        }
+
+        private void ResolveTarget()
+        {
+            if (target == null)
+            {
+                RobotController robot = FindAnyObjectByType<RobotController>();
+                if (robot != null)
+                {
+                    target = robot.transform;
+                    targetRobot = robot;
+                }
+            }
+            else if (targetRobot == null)
+            {
+                targetRobot = target.GetComponent<RobotController>();
+            }
         }
 
         private Vector3 ClampToCameraBounds(Vector3 position)

@@ -144,3 +144,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PostApoRobot.TrashItem
   collectAnimDuration: 0.2
   punchScaleMultiplier: 1.25
+  enableHighlight: 1
+  highlightColor: {r: 1, g: 0.9, b: 0.42, a: 0.42}
+  highlightPulseSpeed: 3.2
+  highlightPulseScale: 0.14
+  highlightSizeMultiplier: 1.28

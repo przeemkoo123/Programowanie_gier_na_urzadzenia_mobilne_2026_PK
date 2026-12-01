@@ -20,7 +20,7 @@ namespace PostApoRobot.Editor
         private const string PrefabsRootFolder = "Assets/Prefabs";
         private const string PostApoPrefabsFolder = "Assets/Prefabs/PostApo";
         private const string UiSpritesFolder = "Assets/Prefabs/PostApo/UI";
-        private const string DefaultSceneSavePath = "Assets/Scenes/PostApoRobotScene.unity";
+        private const string DefaultSceneSavePath = "Assets/Scenes/robot.unity";
 
         private const float TileWorldSize = 20f;
         private const float MapExtent = 50f;
@@ -31,14 +31,13 @@ namespace PostApoRobot.Editor
         {
             try
             {
+                EnsureRobotSceneIsOpen();
                 EnsureSortingLayer("Background");
                 EnsureSortingLayer("Default");
                 EnsureFoldersExist();
 
                 // 1. Konfiguracja importu grafik
-                Sprite robotSprite = FindAndConfigureSprite(
-                    new[] { "Robot", "robot" },
-                    isGround: false);
+                Sprite[] robotSprites = FindAndConfigureSpriteSheet(new[] { "Robot", "robot" });
                 Sprite trash1Sprite = FindAndConfigureSprite(
                     new[] { "Trash_1", "trash_1" },
                     isGround: false);
@@ -86,7 +85,7 @@ namespace PostApoRobot.Editor
                 GameObject obstacle3Prefab = CreateOrUpdateObstaclePrefab("Obstacle_3_Prefab", obstacle3Sprite, isHazardous: false);
 
                 // 3. Zbudowanie hierarchii na aktywnej scenie
-                RobotController playerRobot = SetupPlayerRobot(robotSprite);
+                RobotController playerRobot = SetupPlayerRobot(robotSprites);
                 SetupMainCamera(playerRobot);
                 MapGenerator mapGenerator = SetupMapGenerator(
                     groundTilePrefab,
@@ -139,6 +138,76 @@ namespace PostApoRobot.Editor
         // ==========================================
         // 1. Konfiguracja importu grafik
         // ==========================================
+        private static void EnsureRobotSceneIsOpen()
+        {
+            Scene activeScene = EditorSceneManager.GetActiveScene();
+            if (activeScene.path == "Assets/Scenes/apple_game.unity" ||
+                activeScene.path == "Assets/Scenes/applecatch.unity")
+            {
+                if (File.Exists(DefaultSceneSavePath))
+                {
+                    EditorSceneManager.OpenScene(DefaultSceneSavePath, OpenSceneMode.Single);
+                }
+                else
+                {
+                    EnsureSceneDirectoryExists(DefaultSceneSavePath);
+                    Scene newScene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+                    EditorSceneManager.SaveScene(newScene, DefaultSceneSavePath);
+                }
+            }
+        }
+
+        private static Sprite[] FindAndConfigureSpriteSheet(string[] nameCandidates)
+        {
+            string assetPath = FindTextureAssetPath(nameCandidates);
+            if (string.IsNullOrEmpty(assetPath))
+            {
+                Debug.LogWarning($"[PostApoSceneSetup] Nie znaleziono grafiki dla: {string.Join(", ", nameCandidates)}");
+                return Array.Empty<Sprite>();
+            }
+
+            TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer != null)
+            {
+                bool changed = false;
+                if (importer.textureType != TextureImporterType.Sprite)
+                {
+                    importer.textureType = TextureImporterType.Sprite;
+                    changed = true;
+                }
+
+                if (importer.spriteImportMode != SpriteImportMode.Multiple &&
+                    importer.spriteImportMode != SpriteImportMode.Single)
+                {
+                    importer.spriteImportMode = SpriteImportMode.Single;
+                    changed = true;
+                }
+
+                if (!importer.alphaIsTransparency)
+                {
+                    importer.alphaIsTransparency = true;
+                    changed = true;
+                }
+
+                if (changed)
+                {
+                    EditorUtility.SetDirty(importer);
+                    importer.SaveAndReimport();
+                }
+            }
+
+            UnityEngine.Object[] allAssets = AssetDatabase.LoadAllAssetsAtPath(assetPath);
+            var sprites = new System.Collections.Generic.List<Sprite>();
+            for (int i = 0; i < allAssets.Length; i++)
+            {
+                if (allAssets[i] is Sprite s)
+                {
+                    sprites.Add(s);
+                }
+            }
+            return sprites.ToArray();
+        }
+
         private static Sprite FindAndConfigureSprite(string[] nameCandidates, bool isGround)
         {
             string assetPath = FindTextureAssetPath(nameCandidates);
@@ -357,18 +426,44 @@ namespace PostApoRobot.Editor
         // ==========================================
         // 3. Zbudowanie hierarchii na aktywnej scenie
         // ==========================================
-        private static RobotController SetupPlayerRobot(Sprite robotSprite)
+        private static RobotController SetupPlayerRobot(Sprite[] robotSprites)
         {
+            Sprite defaultSprite = FindSpriteByName(robotSprites, "robot_down")
+                ?? (robotSprites != null && robotSprites.Length > 0 ? robotSprites[0] : null);
+
             GameObject robotGo = FindOrCreateGameObject("PlayerRobot");
             robotGo.transform.position = Vector3.zero;
+            robotGo.transform.localScale = Vector3.one;
             robotGo.tag = "Player";
 
-            SpriteRenderer sr = GetOrAddComponent<SpriteRenderer>(robotGo);
-            sr.sprite = robotSprite;
+            // Przenieś SpriteRenderer na obiekt podrzędny Visual, aby animacja podskoku nie przesuwała Collidera
+            SpriteRenderer rootSr = robotGo.GetComponent<SpriteRenderer>();
+            if (rootSr != null)
+            {
+                UnityEngine.Object.DestroyImmediate(rootSr);
+            }
+
+            Transform visualTransform = robotGo.transform.Find("Visual");
+            GameObject visualGo;
+            if (visualTransform != null)
+            {
+                visualGo = visualTransform.gameObject;
+            }
+            else
+            {
+                visualGo = new GameObject("Visual");
+                visualGo.transform.SetParent(robotGo.transform, false);
+            }
+
+            visualGo.transform.localPosition = Vector3.zero;
+            visualGo.transform.localRotation = Quaternion.identity;
+
+            SpriteRenderer sr = GetOrAddComponent<SpriteRenderer>(visualGo);
+            sr.sprite = defaultSprite;
             sr.sortingLayerName = "Default";
             sr.sortingOrder = 2;
 
-            ApplyWorldSizeScale(robotGo.transform, robotSprite, targetWorldWidth: 1.8f);
+            ApplyWorldSizeScale(visualGo.transform, defaultSprite, targetWorldWidth: 1.8f);
 
             Rigidbody2D rb = GetOrAddComponent<Rigidbody2D>(robotGo);
             rb.gravityScale = 0f;
@@ -376,12 +471,13 @@ namespace PostApoRobot.Editor
 
             CircleCollider2D col = GetOrAddComponent<CircleCollider2D>(robotGo);
             col.isTrigger = false;
-            FitCircleColliderToSprite(col, robotSprite, radiusFactor: 0.75f);
+            FitCircleColliderToWorldRadius(col, defaultSprite, visualGo.transform.localScale.x, radiusFactor: 0.72f);
 
             RobotController controller = GetOrAddComponent<RobotController>(robotGo);
             SerializedObject so = new SerializedObject(controller);
-            so.FindProperty("graphicsTransform").objectReferenceValue = robotGo.transform;
+            so.FindProperty("graphicsTransform").objectReferenceValue = visualGo.transform;
             so.FindProperty("spriteRenderer").objectReferenceValue = sr;
+            so.FindProperty("rotateGraphicsWithMovement").boolValue = robotSprites == null || robotSprites.Length <= 1;
 
             SerializedProperty boundsProp = so.FindProperty("mapBounds");
             boundsProp.FindPropertyRelative("minX").floatValue = -PlayerMoveExtent;
@@ -390,8 +486,60 @@ namespace PostApoRobot.Editor
             boundsProp.FindPropertyRelative("maxY").floatValue = PlayerMoveExtent;
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            RobotAnimator animator = GetOrAddComponent<RobotAnimator>(robotGo);
+            SerializedObject animSo = new SerializedObject(animator);
+            animSo.FindProperty("spriteRenderer").objectReferenceValue = sr;
+            animSo.FindProperty("visualTransform").objectReferenceValue = visualGo.transform;
+            animSo.FindProperty("spriteUp").objectReferenceValue = FindSpriteByName(robotSprites, "robot_up");
+            animSo.FindProperty("spriteUpRight").objectReferenceValue = FindSpriteByName(robotSprites, "robot_diag_up_right");
+            animSo.FindProperty("spriteRight").objectReferenceValue = FindSpriteByName(robotSprites, "robot_right");
+            animSo.FindProperty("spriteDownRight").objectReferenceValue = FindSpriteByName(robotSprites, "robot_diag_down_right");
+            animSo.FindProperty("spriteDown").objectReferenceValue = FindSpriteByName(robotSprites, "robot_down") ?? defaultSprite;
+            animSo.FindProperty("spriteDownLeft").objectReferenceValue = FindSpriteByName(robotSprites, "robot_diag_down_left");
+            animSo.FindProperty("spriteLeft").objectReferenceValue = FindSpriteByName(robotSprites, "robot_left");
+            animSo.FindProperty("spriteUpLeft").objectReferenceValue = FindSpriteByName(robotSprites, "robot_diag_up_left");
+
+            Sprite[] collectFrames = new[]
+            {
+                FindSpriteByName(robotSprites, "robot_collect_0"),
+                FindSpriteByName(robotSprites, "robot_collect_1"),
+                FindSpriteByName(robotSprites, "robot_collect_2"),
+                FindSpriteByName(robotSprites, "robot_collect_3"),
+            };
+            SetObjectArrayProperty(animSo.FindProperty("collectFrames"), collectFrames);
+            animSo.ApplyModifiedPropertiesWithoutUndo();
+
             EditorUtility.SetDirty(robotGo);
             return controller;
+        }
+
+        private static Sprite FindSpriteByName(Sprite[] sprites, string spriteName)
+        {
+            if (sprites == null)
+            {
+                return null;
+            }
+
+            for (int i = 0; i < sprites.Length; i++)
+            {
+                if (sprites[i] != null && string.Equals(sprites[i].name, spriteName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return sprites[i];
+                }
+            }
+            return null;
+        }
+
+        private static void FitCircleColliderToWorldRadius(CircleCollider2D collider, Sprite sprite, float visualScale, float radiusFactor)
+        {
+            if (sprite == null)
+            {
+                collider.radius = 0.65f;
+                return;
+            }
+
+            float extent = Mathf.Min(sprite.bounds.extents.x, sprite.bounds.extents.y) * Mathf.Max(0.01f, visualScale);
+            collider.radius = Mathf.Max(0.25f, extent * radiusFactor);
         }
 
         private static void SetupMainCamera(RobotController playerRobot)

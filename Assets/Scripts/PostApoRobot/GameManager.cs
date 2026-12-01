@@ -34,6 +34,9 @@ namespace PostApoRobot
         [Tooltip("Menedżer interfejsu użytkownika (Menu, HUD, Ekran Końcowy).")]
         [SerializeField] private UIManager uiManager = null;
 
+        [Tooltip("Kamera podążająca za robotem (opcjonalnie wyszukiwana automatycznie).")]
+        [SerializeField] private CameraFollow cameraFollow = null;
+
         [Header("Stan Rozgrywki (Podgląd)")]
         [SerializeField] private int totalTrashCount = 0;
         [SerializeField] private int collectedTrashCount = 0;
@@ -72,6 +75,11 @@ namespace PostApoRobot
             if (uiManager == null)
             {
                 uiManager = FindAnyObjectByType<UIManager>();
+            }
+
+            if (cameraFollow == null)
+            {
+                cameraFollow = FindAnyObjectByType<CameraFollow>();
             }
         }
 
@@ -114,14 +122,24 @@ namespace PostApoRobot
                 playerRobot = FindAnyObjectByType<RobotController>();
             }
 
+            if (cameraFollow == null)
+            {
+                cameraFollow = FindAnyObjectByType<CameraFollow>();
+            }
+
             totalTrashCount = mapGenerator != null ? mapGenerator.GenerateMap() : 0;
             collectedTrashCount = 0;
             elapsedTime = 0f;
 
             if (playerRobot != null)
             {
-                playerRobot.ResetRobot(Vector3.zero);
+                Vector3 spawnPosition = mapGenerator != null
+                    ? (Vector3)mapGenerator.PlayerSpawnPosition
+                    : Vector3.zero;
+                playerRobot.ResetRobot(spawnPosition);
             }
+
+            cameraFollow?.SnapToTarget();
 
             SetState(GameState.Playing);
 
