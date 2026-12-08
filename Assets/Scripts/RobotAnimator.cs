@@ -27,6 +27,9 @@ namespace PostApoRobot
         [SerializeField] private Sprite spriteLeft = null;
         [SerializeField] private Sprite spriteUpLeft = null;
 
+        [Tooltip("Odbija lustrzanie sprite'a ukośnego w dół dla kierunku prawy-dół (S+D), aby robot patrzył w prawo-dół.")]
+        [SerializeField] private bool flipDownRightSprite = true;
+
         [Header("Animacja Zbierania Śmieci")]
         [Tooltip("Sekwencja klatek animacji podnoszenia śmiecia (dolny rząd arkusza robot.png).")]
         [SerializeField] private Sprite[] collectFrames = System.Array.Empty<Sprite>();
@@ -134,6 +137,7 @@ namespace PostApoRobot
 
             isPlayingCollect = true;
             collectTimer = 0f;
+            spriteRenderer.flipX = false;
             spriteRenderer.sprite = collectFrames[0];
         }
 
@@ -205,15 +209,17 @@ namespace PostApoRobot
                 dir = Vector2.down;
             }
 
-            Sprite chosen = SelectDirectionalSprite(dir);
+            Sprite chosen = SelectDirectionalSprite(dir, out bool flipX);
+            spriteRenderer.flipX = flipX;
             if (chosen != null)
             {
                 spriteRenderer.sprite = chosen;
             }
         }
 
-        private Sprite SelectDirectionalSprite(Vector2 dir)
+        private Sprite SelectDirectionalSprite(Vector2 dir, out bool flipX)
         {
+            flipX = false;
             float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
 
             if (angle >= -22.5f && angle < 22.5f) return spriteRight ?? spriteDownRight ?? spriteDown;
@@ -223,7 +229,11 @@ namespace PostApoRobot
             if (angle >= 157.5f || angle < -157.5f) return spriteLeft ?? spriteDownLeft ?? spriteDown;
             if (angle >= -157.5f && angle < -112.5f) return spriteDownLeft ?? spriteDown ?? spriteLeft;
             if (angle >= -112.5f && angle < -67.5f) return spriteDown ?? spriteDownLeft ?? spriteDownRight;
-            return spriteDownRight ?? spriteDown ?? spriteRight;
+
+            // Prawy dół (S + D): arkusz robot.png ma w drugim slocie pozę patrzącą w lewo-dół,
+            // więc odbijamy ją poziomo, aby robot był zwrócony zgodnie z kierunkiem ruchu.
+            flipX = flipDownRightSprite;
+            return spriteDownLeft ?? spriteDownRight ?? spriteDown ?? spriteRight;
         }
 
         private void UpdateProceduralMotion()

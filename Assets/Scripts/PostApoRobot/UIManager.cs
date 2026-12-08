@@ -119,6 +119,10 @@ namespace PostApoRobot
             }
         }
 
+        private bool menuStyled;
+        private bool hudStyled;
+        private bool endStyled;
+
         /// <summary>
         /// Wyświetla ekran menu głównego i ukrywa pozostałe panele.
         /// </summary>
@@ -126,6 +130,7 @@ namespace PostApoRobot
         {
             SetPanelsActive(menu: true, hud: false, end: false);
             SetRadarArrowActive(false);
+            ApplyMenuStyling();
         }
 
         /// <summary>
@@ -139,6 +144,7 @@ namespace PostApoRobot
                 virtualJoystick.gameObject.SetActive(true);
             }
             SetRadarArrowActive(false);
+            ApplyHudStyling();
         }
 
         /// <summary>
@@ -159,6 +165,8 @@ namespace PostApoRobot
                 string formattedTime = FormatTime(elapsedTime);
                 endSummaryText.text = $"Zebrane śmieci: {collectedTrash} / {totalTrash}\nCzas misji: {formattedTime}";
             }
+
+            ApplyEndStyling();
         }
 
         /// <summary>
@@ -301,17 +309,211 @@ namespace PostApoRobot
 
         private static void HandleStartClicked()
         {
-            GameManager.Instance?.StartGame();
+            GameManager gm = GameManager.Instance ?? FindAnyObjectByType<GameManager>();
+            gm?.StartGame();
         }
 
         private static void HandleReplayClicked()
         {
-            GameManager.Instance?.StartGame();
+            GameManager gm = GameManager.Instance ?? FindAnyObjectByType<GameManager>();
+            gm?.StartGame();
         }
 
         private static void HandleMenuClicked()
         {
-            GameManager.Instance?.ReturnToMenu();
+            GameManager gm = GameManager.Instance ?? FindAnyObjectByType<GameManager>();
+            gm?.ReturnToMenu();
+        }
+
+        private void ApplyMenuStyling()
+        {
+            if (menuStyled)
+            {
+                return;
+            }
+
+            menuStyled = true;
+            StyleTextOutline(menuTitleText, 0.22f);
+            StyleButtonBorder(startButton);
+        }
+
+        private void ApplyHudStyling()
+        {
+            if (hudStyled)
+            {
+                return;
+            }
+
+            hudStyled = true;
+            Color badgeFill = new Color(0.05f, 0.07f, 0.09f, 0.80f);
+            Color badgeBorder = new Color(0.96f, 0.75f, 0.25f, 0.55f);
+
+            ConfigureHudLabel(
+                trashCounterText,
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(32f, -32f),
+                new Vector2(360f, 84f),
+                TextAlignmentOptions.Center,
+                badgeFill,
+                badgeBorder);
+
+            ConfigureHudLabel(
+                timerText,
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0f, -32f),
+                new Vector2(210f, 84f),
+                TextAlignmentOptions.Center,
+                badgeFill,
+                badgeBorder);
+
+            ConfigureHudLabel(
+                healthText,
+                new Vector2(1f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(-32f, -32f),
+                new Vector2(250f, 84f),
+                TextAlignmentOptions.Center,
+                badgeFill,
+                badgeBorder);
+
+            if (trashRadarArrow != null)
+            {
+                trashRadarArrow.anchorMin = new Vector2(0.5f, 1f);
+                trashRadarArrow.anchorMax = new Vector2(0.5f, 1f);
+                trashRadarArrow.pivot = new Vector2(0.5f, 0.5f);
+                trashRadarArrow.anchoredPosition = new Vector2(0f, -185f);
+                trashRadarArrow.sizeDelta = new Vector2(104f, 104f);
+
+                Image radarImg = trashRadarArrow.GetComponent<Image>();
+                if (radarImg != null)
+                {
+                    radarImg.color = new Color(0.25f, 1f, 0.45f, 1f);
+                    EnsureUiOutline(trashRadarArrow.gameObject, new Color(0f, 0f, 0f, 0.9f), 3f);
+                }
+            }
+
+            if (virtualJoystick != null)
+            {
+                Image joyBg = virtualJoystick.GetComponent<Image>();
+                if (joyBg != null)
+                {
+                    joyBg.color = new Color(0.15f, 0.18f, 0.22f, 0.82f);
+                    EnsureUiOutline(virtualJoystick.gameObject, new Color(0.96f, 0.75f, 0.25f, 0.55f), 2.5f);
+                }
+            }
+        }
+
+        private void ApplyEndStyling()
+        {
+            if (endStyled)
+            {
+                return;
+            }
+
+            endStyled = true;
+            StyleTextOutline(endTitleText, 0.22f);
+            StyleTextOutline(endSummaryText, 0.16f);
+            StyleButtonBorder(replayButton);
+            StyleButtonBorder(menuButton);
+        }
+
+        private static void ConfigureHudLabel(
+            TextMeshProUGUI label,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            Vector2 pivot,
+            Vector2 anchoredPos,
+            Vector2 sizeDelta,
+            TextAlignmentOptions alignment,
+            Color badgeFill,
+            Color badgeBorder)
+        {
+            if (label == null)
+            {
+                return;
+            }
+
+            RectTransform rt = label.rectTransform;
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = pivot;
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = sizeDelta;
+
+            label.alignment = alignment;
+            label.fontStyle |= FontStyles.Bold;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            StyleTextOutline(label, 0.2f);
+
+            if (rt.parent == null)
+            {
+                return;
+            }
+
+            string backdropName = $"{label.gameObject.name}_Backdrop";
+            Transform existing = rt.parent.Find(backdropName);
+            GameObject backdropGo = existing != null ? existing.gameObject : new GameObject(backdropName, typeof(RectTransform));
+            if (existing == null)
+            {
+                backdropGo.transform.SetParent(rt.parent, false);
+            }
+
+            RectTransform bgRt = backdropGo.GetComponent<RectTransform>();
+            bgRt.anchorMin = anchorMin;
+            bgRt.anchorMax = anchorMax;
+            bgRt.pivot = pivot;
+            bgRt.anchoredPosition = anchoredPos;
+            bgRt.sizeDelta = sizeDelta;
+
+            Image bgImg = backdropGo.GetComponent<Image>();
+            if (bgImg == null)
+            {
+                bgImg = backdropGo.AddComponent<Image>();
+            }
+            bgImg.color = badgeFill;
+            bgImg.raycastTarget = false;
+
+            EnsureUiOutline(backdropGo, badgeBorder, 2f);
+
+            int labelIndex = rt.GetSiblingIndex();
+            bgRt.SetSiblingIndex(labelIndex);
+        }
+
+        private static void StyleTextOutline(TextMeshProUGUI tmp, float width)
+        {
+            if (tmp == null || !tmp.gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            tmp.outlineWidth = width;
+            tmp.outlineColor = new Color32(8, 10, 14, 240);
+        }
+
+        private static void StyleButtonBorder(Button button)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            EnsureUiOutline(button.gameObject, new Color(1f, 1f, 1f, 0.35f), 2.5f);
+        }
+
+        private static void EnsureUiOutline(GameObject target, Color color, float distance)
+        {
+            Outline outline = target.GetComponent<Outline>();
+            if (outline == null)
+            {
+                outline = target.AddComponent<Outline>();
+            }
+            outline.effectColor = color;
+            outline.effectDistance = new Vector2(distance, -distance);
         }
     }
 }
